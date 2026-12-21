@@ -29,15 +29,15 @@ jobs:
       - name: Verificar APK
         run: |
           APK="Source/android/app/build/outputs/apk/debug/app-debug.apk"
-          echo "=== Informacoes do APK ==="
-          ls -lh "$APK"
+          TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
 
-          echo "=== Arquiteturas das bibliotecas ==="
+          echo "=== INFORMACOES DO APK ==="
+          "$TOOLS/aapt" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" || true
+
+          echo "=== ARQUITETURAS ==="
           unzip -Z1 "$APK" | grep '^lib/' | cut -d/ -f2 | sort -u || true
 
-          echo "=== Versao Android e assinatura ==="
-          TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
-          "$TOOLS/aapt" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" || true
+          echo "=== ASSINATURA ==="
           "$TOOLS/apksigner" verify --verbose "$APK"
 
       - name: Upload APK
