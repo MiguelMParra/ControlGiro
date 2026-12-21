@@ -1,4 +1,3 @@
-
 name: Build ControlGiro APK
 
 on:
@@ -27,8 +26,23 @@ jobs:
         working-directory: ./Source/android
         run: gradle --no-daemon assembleDebug
 
+      - name: Verificar APK
+        run: |
+          APK="Source/android/app/build/outputs/apk/debug/app-debug.apk"
+          echo "=== Informacoes do APK ==="
+          ls -lh "$APK"
+
+          echo "=== Arquiteturas das bibliotecas ==="
+          unzip -Z1 "$APK" | grep '^lib/' | cut -d/ -f2 | sort -u || true
+
+          echo "=== Versao Android e assinatura ==="
+          TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
+          "$TOOLS/aapt" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" || true
+          "$TOOLS/apksigner" verify --verbose "$APK"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: StormVR-Accel-debug
           path: Source/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
