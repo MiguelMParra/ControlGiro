@@ -86,6 +86,7 @@ class ControllerActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         prefs = getSharedPreferences("stormvr_ctl", Context.MODE_PRIVATE)
+        requestedOrientation = if (prefs.getBoolean("reverse_portrait", false)) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         ori = PhoneOrientation(this)
         pad = PadView(this, prefs)
         pad.layout = prefs.getInt("layout", 0)
@@ -183,6 +184,18 @@ class ControllerActivity : Activity() {
         opts.addView(Ui.label(this, "Mão que este controle representa")); opts.addView(btnHand)
         opts.addView(Ui.label(this, "Layout dos botões na tela")); opts.addView(btnLayout)
         opts.addView(Ui.label(this, "Botões de volume (mapeáveis)")); opts.addView(btnVolUp); opts.addView(btnVolDown)
+        val rotationButton = Ui.button(this, "") { }
+        fun updateRotationLabel() {
+            rotationButton.text = if (prefs.getBoolean("reverse_portrait", false)) "Tela invertida (180°) — voltar ao normal" else "Tela normal — inverter 180°"
+        }
+        updateRotationLabel()
+        rotationButton.setOnClickListener {
+            val inverted = !prefs.getBoolean("reverse_portrait", false)
+            prefs.edit().putBoolean("reverse_portrait", inverted).apply()
+            requestedOrientation = if (inverted) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            updateRotationLabel()
+        }
+        opts.addView(rotationButton)
         pBtn.addView(opts)
 
         val edit = Ui.section(this, "✏️", "Botões na tela", "Ative/desative, mova e redimensione cada botão; analógico fixo ou flutuante.")
