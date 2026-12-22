@@ -108,7 +108,7 @@ class ControllerActivity : Activity() {
         setContentView(root)
     }
 
-    override fun onResume() { super.onResume(); ori.start(); ar?.resume(); ui.post(poll) }
+    override fun onResume() { super.onResume(); ui.post(poll) }
     override fun onPause() { super.onPause(); ui.removeCallbacks(poll); ar?.pause() }
     override fun onDestroy() { stopSending(); ar?.stop(); ar = null; ori.stop(); super.onDestroy() }
 
@@ -373,7 +373,6 @@ class ControllerActivity : Activity() {
 
     // ---------------------------------------------------------------- envio
     private fun startSending() {
-        if (!ori.available()) { Toast.makeText(this, "Sem sensor de rotação neste aparelho.", Toast.LENGTH_LONG).show(); return }
         val dest = etPc.text.toString().split(',', ';', ' ').map { it.trim() }.filter { it.isNotEmpty() }
         if (dest.isEmpty()) { Toast.makeText(this, "Informe o IP de destino (PC ou celular do headset).", Toast.LENGTH_SHORT).show(); return }
         val pc = dest[0]
@@ -388,7 +387,6 @@ class ControllerActivity : Activity() {
         s.start()
         KeepAliveService.start(this, "Controle do celular enviando ao PC")
         pad.info = "Controle ativo (" + (if (prefs.getBoolean("left", false)) "esquerda" else "direita") + ")"
-        start6dof()
         Toast.makeText(this, "Transmissão iniciada. Toque em \"Abrir controle\".", Toast.LENGTH_SHORT).show()
     }
 

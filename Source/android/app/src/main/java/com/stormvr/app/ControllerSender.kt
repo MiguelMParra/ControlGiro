@@ -61,7 +61,7 @@ class ControllerSender(
                     }
                     socket = sk
                 }
-                val pos6 = st.hasPos
+                val pos6 = false
                 val flags = (1 shl 2) or (if (leftHand) ControllerUdp.FLAG_HAND_LEFT else 0) or (if (pos6) FLAG_POS else 0)
                 buf.clear()
                 buf.putInt(ControllerUdp.MAGIC)
@@ -69,15 +69,15 @@ class ControllerSender(
                 buf.putShort(st.bits().toShort())
                 buf.putShort((2048 + (st.x() * 2047f).toInt()).toShort())          // direita = ADC maior
                 buf.putShort((2048 - (st.y() * 2047f).toInt()).toShort())          // cima = ADC menor (como o analogico do ESP32)
-                eul[0] = ori.roll; eul[1] = ori.pitch; eul[2] = ori.yaw
-                for (o in 0..2) { val v = eul[axSrc[o].coerceIn(0, 2)]; buf.putFloat(if (axInv[o]) -v else v) }      // eixos escolhidos / invertidos no app
+                // Modo somente analogicos: nenhuma orientacao do sensor.
+                buf.putFloat(0f); buf.putFloat(0f); buf.putFloat(0f)
                 buf.putFloat(0f); buf.putFloat(0f); buf.putFloat(0f)
                 buf.putInt(SystemClock.elapsedRealtime().toInt())
                 buf.put(0)
                 buf.put(flags.toByte())
                 if (pos6) { buf.putFloat(st.posF); buf.putFloat(st.posL); buf.putFloat(st.posU) }
                 buf.putFloat(st.aimX.coerceIn(-1f, 1f)); buf.putFloat(st.aimY.coerceIn(-1f, 1f))
-                if (ori.hasData) {
+                run {
                     for ((k, t) in targets.withIndex()) {
                         val l = if (isPc[k]) { if (pos6) 54 else 42 } else if (pos6) 62 else 50
                         System.arraycopy(buf.array(), 0, t.data, 0, l); t.length = l; sk.send(t)
