@@ -86,14 +86,14 @@ class ControllerActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         prefs = getSharedPreferences("stormvr_ctl", Context.MODE_PRIVATE)
-        requestedOrientation = if (prefs.getBoolean("reverse_portrait", false)) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         ori = PhoneOrientation(this)
         pad = PadView(this, prefs)
         pad.layout = prefs.getInt("layout", 0)
         loadAxes()
         if (pad.dots) window.attributes = window.attributes.apply { screenBrightness = 1f }
         pad.onMenu = { showConfig() }
-        pad.onChange = { st.padBits = pad.touchBits; st.padX = pad.stickX; st.padY = pad.stickY }
+        pad.onChange = { st.padBits = pad.touchBits; st.padX = pad.stickX; st.padY = pad.stickY; st.aimX = pad.aimX; st.aimY = pad.aimY }
         pad.onSelect = { updateEditBar() }
         cfgView = buildConfig()
         padRoot = FrameLayout(this)
@@ -192,7 +192,7 @@ class ControllerActivity : Activity() {
         rotationButton.setOnClickListener {
             val inverted = !prefs.getBoolean("reverse_portrait", false)
             prefs.edit().putBoolean("reverse_portrait", inverted).apply()
-            requestedOrientation = if (inverted) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            padRoot.rotation = if (inverted) 180f else 0f
             updateRotationLabel()
         }
         opts.addView(rotationButton)
@@ -312,6 +312,8 @@ class ControllerActivity : Activity() {
     }
 
     private fun showPad(edit: Boolean) {
+        // Inverte o conteudo do controle, sem depender da rotacao da Activity.
+        padRoot.rotation = if (prefs.getBoolean("reverse_portrait", false)) 180f else 0f
         pad.editMode = edit
         editBar.visibility = if (edit) View.VISIBLE else View.GONE
         if (edit) updateEditBar()

@@ -59,7 +59,7 @@ class ControllerUdp : Thread("StormVR-ControllerUdp") {
                     ControllerHub.submit("udp:$qIp:$port", qLeft, qButtons, qjx, qjy, eul[0], eul[1], eul[2], "ESP32 Wi-Fi")
                     continue
                 }
-                if (pkt.length != 42) continue
+                if (pkt.length != 42 && pkt.length != 50 && pkt.length != 62) continue
                 val bb = ByteBuffer.wrap(buf, 0, 42).order(ByteOrder.LITTLE_ENDIAN)
                 if (bb.getInt(0) != MAGIC) continue
                 val buttons = bb.getShort(6).toInt() and 0xFFFF
@@ -70,7 +70,9 @@ class ControllerUdp : Thread("StormVR-ControllerUdp") {
                 val ip = pkt.address?.hostAddress ?: continue
                 val esp = buf[40].toInt() != 0 || bb.getFloat(24) != 0f || bb.getFloat(28) != 0f || bb.getFloat(32) != 0f   // ESP32 manda RSSI/giroscopio; o celular manda zeros
                 // a chave inclui a porta: o mesmo IP pode ocupar as duas maos (um controle por porta)
-                ControllerHub.submit("udp:$ip:$port", left, buttons, jx, jy, bb.getFloat(12), bb.getFloat(16), bb.getFloat(20), if (esp) "ESP32 Wi-Fi" else "celular Wi-Fi")
+                val ax = if (pkt.length == 50 || pkt.length == 62) bb.order(ByteOrder.LITTLE_ENDIAN).let { ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN).getFloat(pkt.length - 8) } else 0f
+                val ay = if (pkt.length == 50 || pkt.length == 62) ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN).getFloat(pkt.length - 4) else 0f
+                ControllerHub.submit("udp:$ip:$port", left, buttons, jx, jy, bb.getFloat(12), bb.getFloat(16), bb.getFloat(20), if (esp) "ESP32 Wi-Fi" else "celular Wi-Fi", ax, ay, pkt.length == 50 || pkt.length == 62)
             }
         } catch (_: Exception) {
             // porta ocupada ou sem rede: a sala continua com olhar/toque e Bluetooth

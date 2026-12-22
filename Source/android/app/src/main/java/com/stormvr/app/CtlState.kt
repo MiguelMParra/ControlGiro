@@ -10,6 +10,8 @@ class CtlState {
     @Volatile var padBits = 0
     @Volatile var padX = 0f
     @Volatile var padY = 0f
+    @Volatile var aimX = 0f
+    @Volatile var aimY = 0f
     @Volatile var gpBits = 0
     @Volatile var gpX = 0f
     @Volatile var gpY = 0f

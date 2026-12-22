@@ -37,7 +37,7 @@ class ControllerSender(
     fun shutdown() { running = false; interrupt() }
 
     override fun run() {
-        val buf = ByteBuffer.allocate(54).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(62).order(ByteOrder.LITTLE_ENDIAN)
         var socket: DatagramSocket? = null
         val targets = ArrayList<DatagramPacket>()
         val isPc = ArrayList<Boolean>()                 // so o PC entende o pacote de 54 bytes (6DoF); a Sala VR do celular recebe o de 42
@@ -57,7 +57,7 @@ class ControllerSender(
                     for ((idx, ip) in arrayOf(pcIp, hmdIp).withIndex()) {
                         if (ip.isBlank()) continue
                         isPc.add(idx == 0)
-                        targets.add(DatagramPacket(ByteArray(54), 54, InetAddress.getByName(ip.trim()), if (leftHand) ControllerUdp.PORT_LEFT else ControllerUdp.PORT))
+                        targets.add(DatagramPacket(ByteArray(62), 62, InetAddress.getByName(ip.trim()), if (leftHand) ControllerUdp.PORT_LEFT else ControllerUdp.PORT))
                     }
                     socket = sk
                 }
@@ -76,9 +76,10 @@ class ControllerSender(
                 buf.put(0)
                 buf.put(flags.toByte())
                 if (pos6) { buf.putFloat(st.posF); buf.putFloat(st.posL); buf.putFloat(st.posU) }
+                buf.putFloat(st.aimX.coerceIn(-1f, 1f)); buf.putFloat(st.aimY.coerceIn(-1f, 1f))
                 if (ori.hasData) {
                     for ((k, t) in targets.withIndex()) {
-                        val l = if (pos6 && isPc[k]) 54 else 42
+                        val l = if (isPc[k]) { if (pos6) 54 else 42 } else if (pos6) 62 else 50
                         System.arraycopy(buf.array(), 0, t.data, 0, l); t.length = l; sk.send(t)
                     }
                     sent++; winCount++

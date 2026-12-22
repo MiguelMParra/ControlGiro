@@ -33,6 +33,15 @@ class PadView(context: Context, private val prefs: SharedPreferences) : View(con
         private set
     @Volatile var stickY = 0f
         private set
+    // Segundo analogico: fixo, independente do movimento e dos botoes.
+    @Volatile var aimX = 0f
+        private set
+    @Volatile var aimY = 0f
+        private set
+    private var aimPtr = -1
+    private fun aimCx() = fx(0.72f) * width
+    private fun aimCy() = 0.25f * height
+    private fun aimR() = width * 0.16f
     var layout = 0
         set(v) { field = v; invalidate() }
     var info = ""
@@ -171,6 +180,16 @@ class PadView(context: Context, private val prefs: SharedPreferences) : View(con
             }
             if (editMode && selectedId == "stick") outline(c, RectF(scx - sr, scy - sr, scx + sr, scy + sr), true)
         }
+        // Segundo analogico, identificado como mira.
+        val ar = aimR()
+        p.style = Paint.Style.FILL; p.color = Color.rgb(44, 24, 78)
+        c.drawCircle(aimCx(), aimCy(), ar, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = accent()
+        c.drawCircle(aimCx(), aimCy(), ar, p)
+        p.style = Paint.Style.FILL; p.color = Color.rgb(176, 110, 255)
+        c.drawCircle(aimCx() + aimX * ar * 0.7f, aimCy() - aimY * ar * 0.7f, ar * 0.36f, p)
+        p.color = Color.WHITE; p.textSize = width * 0.032f
+        c.drawText("Mira", aimCx(), aimCy() + ar + width * 0.035f, p)
         // botoes
         for (b in items) {
             if (!b.enabled && !editMode) continue
@@ -208,7 +227,7 @@ class PadView(context: Context, private val prefs: SharedPreferences) : View(con
     }
 
     // ---------------------------------------------------------------- toque
-    private fun releaseAll() { stickPtr = -1; bits = 0; touchBits = 0; stickX = 0f; stickY = 0f; dragPtr = -1; onChange?.invoke() }
+    private fun releaseAll() { aimPtr = -1; aimX = 0f; aimY = 0f; stickPtr = -1; bits = 0; touchBits = 0; stickX = 0f; stickY = 0f; dragPtr = -1; onChange?.invoke() }
 
     private fun hitItem(x: Float, y: Float): String? {
         for (b in items.reversed()) if (rectOf(b).let { r -> RectF(r).apply { inset(-8f, -8f) }.contains(x, y) }) return b.id
@@ -249,6 +268,17 @@ class PadView(context: Context, private val prefs: SharedPreferences) : View(con
         val act = e.actionMasked
         if (act == MotionEvent.ACTION_DOWN && e.x > width * 0.80f && e.y < height * 0.10f) { onMenu?.invoke(); return true }
 
+        // A mira tem prioridade sobre o analógico flutuante.
+        if (act == MotionEvent.ACTION_DOWN || act == MotionEvent.ACTION_POINTER_DOWN) {
+            val i = e.actionIndex
+            if (aimPtr < 0 && hypot(e.getX(i) - aimCx(), e.getY(i) - aimCy()) <= aimR() * 1.25f) {
+                aimPtr = e.getPointerId(i)
+            }
+        }
+        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL ||
+            (act == MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.actionIndex) == aimPtr)) {
+            aimPtr = -1
+        }
         // 1) captura do analogico: um dedo que COMECA no analogico (fixo) ou em area vazia (flutuante) fica preso a ele ate sair da tela
         if (stickEnabled && stickPtr < 0 && (act == MotionEvent.ACTION_DOWN || act == MotionEvent.ACTION_POINTER_DOWN)) {
             val i = e.actionIndex
@@ -256,7 +286,7 @@ class PadView(context: Context, private val prefs: SharedPreferences) : View(con
             val onButton = items.any { it.enabled && rectOf(it).contains(x, y) }
             val inStick = hypot(x - stickCenterX(), y - stickCenterY()) <= stickR() * 1.25f
             val menuZone = x > width * 0.80f && y < height * 0.10f
-            if (!onButton && !menuZone && (stickFloating || inStick)) {
+            if (e.getPointerId(i) != aimPtr && !onButton && !menuZone && (stickFloating || inStick)) {
                 stickPtr = e.getPointerId(i)
                 if (stickFloating) { stickOx = x; stickOy = y } else { stickOx = stickCenterX(); stickOy = stickCenterY() }
             }
@@ -266,11 +296,22 @@ class PadView(context: Context, private val prefs: SharedPreferences) : View(con
 
         var nb = 0
         var sx = 0f; var sy = 0f
+        var ax = 0f; var ay = 0f
         if (act != MotionEvent.ACTION_UP && act != MotionEvent.ACTION_CANCEL) {
             val sr = stickR()
             for (i in 0 until e.pointerCount) {
                 if (act == MotionEvent.ACTION_POINTER_UP && i == e.actionIndex) continue
                 val x = e.getX(i); val y = e.getY(i)
+                if (e.getPointerId(i) == aimPtr) {
+                    val dx = x - aimCx(); val dy = y - aimCy()
+                    val len = hypot(dx, dy); val r = aimR()
+                    if (len > 1f && r > 0f) {
+                        val k = if (len > r) r / len else 1f
+                        ax = (dx * k / r).coerceIn(-1f, 1f)
+                        ay = (-dy * k / r).coerceIn(-1f, 1f)
+                    }
+                    continue
+                }
                 if (e.getPointerId(i) == stickPtr) {                              // dedo preso ao analogico: vale mesmo fora da area
                     val dx = x - stickOx; val dy = y - stickOy
                     val len = hypot(dx, dy)
@@ -283,6 +324,7 @@ class PadView(context: Context, private val prefs: SharedPreferences) : View(con
         bits = nb
         touchBits = nb
         stickX = sx; stickY = sy
+        aimX = ax; aimY = ay
         invalidate()
         onChange?.invoke()
         return true

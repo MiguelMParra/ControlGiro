@@ -1102,6 +1102,7 @@ class VrRoomActivity : Activity() {
     private var hubInvYaw = false
     private var hubInvPitch = false
     private val hubYaw0 = FloatArray(2)
+    private var aimPadWasSent = false
     private val hubHave = BooleanArray(2)
     private val hubPrevBtn = IntArray(2)
     private var hubScrollNext = 0L
@@ -1343,6 +1344,27 @@ class VrRoomActivity : Activity() {
                 scrollPage(c.joyY > 0f)
                 hubScrollNext = now + 160
             }
+        }
+        // Controle de celular com extensão de dois analógicos: gamepad virtual no PC.
+        // A mão direita tem prioridade se houver dois celulares estendidos.
+        val aimPad = if (ControllerHub.right.active() && ControllerHub.right.hasAim) ControllerHub.right
+            else if (ControllerHub.left.active() && ControllerHub.left.hasAim) ControllerHub.left else null
+        if (moonLive() && aimPad != null) {
+            var b = 0
+            val bits = aimPad.buttons
+            if ((bits and ControllerUdp.BTN_A) != 0) b = b or 0x1000
+            if ((bits and ControllerUdp.BTN_B) != 0) b = b or 0x2000
+            if ((bits and ControllerUdp.BTN_X) != 0) b = b or 0x4000
+            if ((bits and ControllerUdp.BTN_Y) != 0) b = b or 0x8000
+            if ((bits and ControllerUdp.BTN_START) != 0) b = b or 0x0010
+            if ((bits and ControllerUdp.BTN_L3) != 0) b = b or 0x0040
+            tvMoon?.sendPad(b, if ((bits and ControllerUdp.BTN_GRIP) != 0) 1f else 0f,
+                if ((bits and (ControllerUdp.BTN_TRIGGER or ControllerUdp.BTN_R2)) != 0) 1f else 0f,
+                aimPad.joyX, aimPad.joyY, aimPad.aimX, aimPad.aimY)
+            aimPadWasSent = true
+        } else if (aimPadWasSent) {
+            if (moonLive()) tvMoon?.sendPad(0, 0f, 0f, 0f, 0f, 0f, 0f)
+            aimPadWasSent = false
         }
         hubLastMs = now
     }

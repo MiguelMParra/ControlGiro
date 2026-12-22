@@ -9,6 +9,9 @@ class ControllerState {
     @Volatile var buttons = 0
     @Volatile var joyX = 0f          // -1..1 (+ = direita)
     @Volatile var joyY = 0f          // -1..1 (+ = cima)
+    @Volatile var aimX = 0f
+    @Volatile var aimY = 0f
+    @Volatile var hasAim = false
     @Volatile var roll = 0f          // graus
     @Volatile var pitch = 0f         // graus (+ = para cima)
     @Volatile var yaw = 0f           // graus (+ = para a esquerda)
@@ -16,7 +19,8 @@ class ControllerState {
 
     fun active(): Boolean = SystemClock.elapsedRealtime() - lastRx < 600L
 
-    fun set(buttons: Int, jx: Float, jy: Float, roll: Float, pitch: Float, yaw: Float, source: String) {
+    fun set(buttons: Int, jx: Float, jy: Float, roll: Float, pitch: Float, yaw: Float, source: String, ax: Float = 0f, ay: Float = 0f, hasAim: Boolean = false) {
+        this.aimX = if (ax.isFinite()) ax.coerceIn(-1f, 1f) else 0f; this.aimY = if (ay.isFinite()) ay.coerceIn(-1f, 1f) else 0f; this.hasAim = hasAim
         this.buttons = buttons; joyX = jx; joyY = jy
         this.roll = roll; this.pitch = pitch; this.yaw = yaw
         this.source = source
@@ -44,7 +48,7 @@ object ControllerHub {
 
     /** Chamado pelas threads do UDP e do Bluetooth. Devolve a mao usada (false = direita, true = esquerda) ou null se descartado. */
     @Synchronized
-    fun submit(key: String, wantLeft: Boolean, buttons: Int, jx: Float, jy: Float, roll: Float, pitch: Float, yaw: Float, source: String): Boolean? {
+    fun submit(key: String, wantLeft: Boolean, buttons: Int, jx: Float, jy: Float, roll: Float, pitch: Float, yaw: Float, source: String, ax: Float = 0f, ay: Float = 0f, hasAim: Boolean = false): Boolean? {
         val want = if (wantLeft != swapHands) 1 else 0
         fun free(i: Int) = owner[i] == null || !slotState(i).active()
         var slot = if (owner[0] == key) 0 else if (owner[1] == key) 1 else -1
@@ -57,7 +61,7 @@ object ControllerHub {
             slot = want
             owner[slot] = key
         }
-        slotState(slot).set(buttons, jx, jy, roll, pitch, yaw, source)
+        slotState(slot).set(buttons, jx, jy, roll, pitch, yaw, source, ax, ay, hasAim)
         return slot == 1
     }
 
