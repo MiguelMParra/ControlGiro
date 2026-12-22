@@ -31,6 +31,11 @@ class PhoneOrientation(context: Context) : SensorEventListener {
     private var haveRef = false
     private var usingFallback = false
     @Volatile private var recenterReq = false
+    // Modo experimental sem giroscopio: inclinacao lateral vira velocidade de yaw.
+    private var tiltRef = 0f
+    private var tiltHaveRef = false
+    private var lastAccelTime = 0L
+    private var integratedYaw = 0f
 
     @Volatile var yaw = 0f
         private set
@@ -60,6 +65,9 @@ class PhoneOrientation(context: Context) : SensorEventListener {
         usingFallback = true
         haveGravity = false
         haveMagnetic = false
+        tiltHaveRef = false
+        integratedYaw = 0f
+        lastAccelTime = 0L
         val aOk = sm.registerListener(this, a, SensorManager.SENSOR_DELAY_GAME)
         if (magnet != null) sm.registerListener(this, magnet, SensorManager.SENSOR_DELAY_GAME)
         return aOk
@@ -99,9 +107,34 @@ class PhoneOrientation(context: Context) : SensorEventListener {
             val gx = gravity[0]; val gy = gravity[1]; val gz = gravity[2]
             pitch = Math.toDegrees(atan2((-gx).toDouble(), sqrt((gy * gy + gz * gz).toDouble())).toDouble()).toFloat()
             roll = Math.toDegrees(atan2(gy.toDouble(), gz.toDouble()).toDouble()).toFloat()
-            yaw = 0f
-            psiRaw = 0f
-            psiRef = 0f
+            // A inclinacao no eixo X controla a velocidade horizontal.
+            // Nao mede rotacao real em torno da gravidade.
+            if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                val now = e.timestamp
+                if (!tiltHaveRef || recenterReq) {
+                    tiltRef = pitch
+                    tiltHaveRef = true
+                    integratedYaw = 0f
+                    lastAccelTime = now
+                    recenterReq = false
+                }
+                val dt = ((now - lastAccelTime) * 1e-9).coerceIn(0.0, 0.05)
+                lastAccelTime = now
+                val delta = pitch - tiltRef
+                val deadZone = 5f
+                val effective = when {
+                    delta > deadZone -> delta - deadZone
+                    delta < -deadZone -> delta + deadZone
+                    else -> 0f
+                }
+                val speed = (effective * 2f).coerceIn(-90f, 90f)
+                integratedYaw += (speed * dt).toFloat()
+                while (integratedYaw > 180f) integratedYaw -= 360f
+                while (integratedYaw < -180f) integratedYaw += 360f
+                yaw = integratedYaw
+                psiRaw = pitch
+                psiRef = tiltRef
+            }
             fHoriz = sqrt(gy * gy + gz * gz) / (sqrt(gx * gx + gy * gy + gz * gz).coerceAtLeast(1e-6f))
         }
         hasData = true
