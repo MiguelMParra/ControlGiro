@@ -79,8 +79,24 @@ class ControllerSender(
                 buf.putFloat(st.aimX.coerceIn(-1f, 1f)); buf.putFloat(st.aimY.coerceIn(-1f, 1f))
                 run {
                     for ((k, t) in targets.withIndex()) {
-                        val l = if (isPc[k]) { if (pos6) 54 else 42 } else if (pos6) 62 else 50
-                        System.arraycopy(buf.array(), 0, t.data, 0, l); t.length = l; sk.send(t)
+                        val legacyLength = if (pos6) 54 else 42
+                        val extendedLength = if (pos6) 62 else 50
+                        if (isPc[k] && hmdIp.isBlank()) {
+                            // Com apenas um IP, ele pode ser o celular do headset (Sala VR) ou o PC.
+                            // Envia primeiro o pacote legado e depois o estendido: o PC continua recebendo
+                            // seu formato de 42 bytes, enquanto o receptor Android também recebe aimX/aimY.
+                            System.arraycopy(buf.array(), 0, t.data, 0, legacyLength)
+                            t.length = legacyLength
+                            sk.send(t)
+                            System.arraycopy(buf.array(), 0, t.data, 0, extendedLength)
+                            t.length = extendedLength
+                            sk.send(t)
+                        } else {
+                            val l = if (isPc[k]) legacyLength else extendedLength
+                            System.arraycopy(buf.array(), 0, t.data, 0, l)
+                            t.length = l
+                            sk.send(t)
+                        }
                     }
                     sent++; winCount++
                 }
